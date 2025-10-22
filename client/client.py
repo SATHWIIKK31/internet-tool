@@ -1,47 +1,32 @@
-import socket
-import threading
+import requests
 import time
 
-HOST = '0.0.0.0'
-PORT = 5050
-BUFFER_SIZE = 1024 * 64
+SERVER = "https://your-render-app.onrender.com"  # Replace with Render URL
 
-def handle_client(conn, addr):
-    print(f"[NEW CONNECTION] {addr}")
-    try:
-        mode = conn.recv(1024).decode()
-        if mode == "PING":
-            conn.send(b"PONG")
-        elif mode == "DOWNLOAD":
-            data = b'0' * BUFFER_SIZE
-            start = time.time()
-            while time.time() - start < 10:
-                conn.sendall(data)
-        elif mode == "UPLOAD":
-            total = 0
-            start = time.time()
-            while True:
-                chunk = conn.recv(BUFFER_SIZE)
-                if not chunk:
-                    break
-                total += len(chunk)
-            duration = time.time() - start
-            speed_mbps = (total * 8) / (duration * 1024 * 1024)
-            conn.sendall(f"{speed_mbps:.2f}".encode())
-    except Exception as e:
-        print(f"Error: {e}")
-    conn.close()
-    print(f"[DISCONNECTED] {addr}")
+# ---------------------
+# PING
+# ---------------------
+start = time.time()
+resp = requests.get(f"{SERVER}/ping")
+ping = (time.time() - start) * 1000  # ms
+print(f"Ping: {ping:.2f} ms")
 
-def start_server():
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server.bind((HOST, PORT))
-    server.listen(5)
-    print(f"[LISTENING] Server is running on port {PORT}")
-    while True:
-        conn, addr = server.accept()
-        thread = threading.Thread(target=handle_client, args=(conn, addr))
-        thread.start()
+# ---------------------
+# DOWNLOAD SPEED
+# ---------------------
+size_mb = 5
+start = time.time()
+resp = requests.get(f"{SERVER}/download?size={size_mb}")
+download_time = time.time() - start
+download_mbps = (len(resp.content) * 8) / (download_time * 1e6)
+print(f"Download Speed: {download_mbps:.2f} Mbps")
 
-if __name__ == "__main__":
-    start_server()
+# ---------------------
+# UPLOAD SPEED
+# ---------------------
+upload_data = b"x" * (5 * 1024 * 1024)  # 5 MB
+start = time.time()
+resp = requests.post(f"{SERVER}/upload", data=upload_data)
+upload_time = time.time() - start
+upload_mbps = (len(upload_data) * 8) / (upload_time * 1e6)
+print(f"Upload Speed: {upload_mbps:.2f} Mbps")
